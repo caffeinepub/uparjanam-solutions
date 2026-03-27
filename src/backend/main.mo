@@ -9,10 +9,12 @@ import Runtime "mo:core/Runtime";
 import Nat "mo:core/Nat";
 import Int "mo:core/Int";
 import Float "mo:core/Float";
+
 import AccessControl "authorization/access-control";
 import MixinAuthorization "authorization/MixinAuthorization";
 
 
+// Data migration on upgrade via with-clause
 
 actor {
   module LoanApplication {
@@ -52,6 +54,18 @@ actor {
     };
   };
 
+  module DsaConnector {
+    public func compare(a : DsaConnector, b : DsaConnector) : Order.Order {
+      Nat.compare(a.id, b.id);
+    };
+  };
+
+  module DsaPayoutRecord {
+    public func compare(a : DsaPayoutRecord, b : DsaPayoutRecord) : Order.Order {
+      Nat.compare(a.id, b.id);
+    };
+  };
+
   type LoanStatus = { #pending; #approved; #rejected };
   type InvoiceStatus = { #unpaid; #paid };
   type AccountingEntryType = { #income; #expense };
@@ -59,9 +73,11 @@ actor {
   type DsaPartner = {
     name : Text;
     contact : Text;
+    dsaCode : Text;
   };
 
   type Employee = {
+    id : Nat;
     name : Text;
     role : Text;
   };
@@ -95,11 +111,32 @@ actor {
     timestamp : Int;
   };
 
+  type DsaConnector = {
+    id : Nat;
+    name : Text;
+    contact : Text;
+    commissionType : Text;
+    commissionPct : Float;
+    commissionSlabs : Text;
+    connectorCode : Text;
+  };
+
+  type PayoutStatus = { #pending; #paid };
+
+  type DsaPayoutRecord = {
+    id : Nat;
+    connectorId : Nat;
+    amount : Float;
+    month : Text;
+    status : PayoutStatus;
+  };
+
   type SummaryStats = {
     loanCount : Nat;
     partnerCount : Nat;
     employeeCount : Nat;
     invoiceCount : Nat;
+    connectorCount : Nat;
     accountingEntryCount : Nat;
   };
 
@@ -125,8 +162,9 @@ actor {
   let invoices = Map.empty<Nat, Invoice>();
   let accountEntries = Map.empty<Nat, AccountEntry>();
   let userProfiles = Map.empty<Principal, UserProfile>();
+  let dsaConnectors = Map.empty<Nat, DsaConnector>();
+  let dsaPayoutRecords = Map.empty<Nat, DsaPayoutRecord>();
 
-  // List attendance by employee last to first
   type EmployeeId = Nat;
   let attendanceRecords = Map.empty<EmployeeId, [AttendanceRecord]>();
 
@@ -134,7 +172,23 @@ actor {
   var nextPartnerId = 0;
   var nextEmployeeId = 0;
   var nextInvoiceId = 0;
+  var nextConnectorId = 0;
   var nextAccountEntryId = 0;
+  var nextPayoutId = 0;
+
+  // Helpers
+  func padToFourDigits(id : Nat) : Text {
+    let number = id + 1;
+    if (number < 10) {
+      "000" # number.toText();
+    } else if (number < 100) {
+      "00" # number.toText();
+    } else if (number < 1000) {
+      "0" # number.toText();
+    } else {
+      number.toText();
+    };
+  };
 
   // User Profile Management
   public query ({ caller }) func getCallerUserProfile() : async ?UserProfile {
@@ -144,7 +198,7 @@ actor {
     userProfiles.get(caller);
   };
 
-  public query ({ caller }) func getUserProfile(user : Principal) : async ?UserProfile {
+  public query ({ caller }) func getUserProfile({ user : Principal }) : async ?UserProfile {
     if (caller != user and not AccessControl.isAdmin(accessControlState, caller)) {
       Runtime.trap("Unauthorized: Can only view your own profile");
     };
@@ -202,6 +256,67 @@ actor {
     loanApplications.values().toArray().sort();
   };
 
+  // DSA Connector Management
+  public shared ({ caller }) func addDsaConnector(name : Text, contact : Text, commissionType : Text, commissionPct : Float, commissionSlabs : Text) : async Nat {
+    if (not AccessControl.hasPermission(accessControlState, caller, #admin)) {
+      Runtime.trap("Unauthorized: Only admins can add DSA connectors");
+    };
+
+    if (commissionPct < 0 or commissionPct > 100) {
+      Runtime.trap("Commission percentage must be between 0 and 100");
+    };
+
+    let id = nextConnectorId;
+    nextConnectorId += 1;
+
+    let connectorCode = "CON-" # padToFourDigits(id);
+
+    let connector : DsaConnector = {
+      id;
+      name;
+      contact;
+      commissionType;
+      commissionPct;
+      commissionSlabs;
+      connectorCode;
+    };
+
+    dsaConnectors.add(id, connector);
+    id;
+  };
+
+  public shared ({ caller }) func updateDsaConnector(id : Nat, name : Text, contact : Text, commissionType : Text, commissionPct : Float, commissionSlabs : Text) : async () {
+    if (not AccessControl.hasPermission(accessControlState, caller, #admin)) {
+      Runtime.trap("Unauthorized: Only admins can update DSA connectors");
+    };
+
+    switch (dsaConnectors.get(id)) {
+      case (null) { Runtime.trap("Connector not found") };
+      case (?connector) {
+        if (commissionPct < 0 or commissionPct > 100) {
+          Runtime.trap("Commission percentage must be between 0 and 100");
+        };
+
+        let updatedConnector = { 
+          connector with 
+          name; 
+          contact; 
+          commissionType;
+          commissionPct;
+          commissionSlabs;
+        };
+        dsaConnectors.add(id, updatedConnector);
+      };
+    };
+  };
+
+  public query ({ caller }) func getAllConnectors() : async [DsaConnector] {
+    if (not AccessControl.hasPermission(accessControlState, caller, #user)) {
+      Runtime.trap("Unauthorized: Only users can view connectors");
+    };
+    dsaConnectors.values().toArray().sort();
+  };
+
   // DSA Partner Management
   public shared ({ caller }) func addDsaPartner(name : Text, contact : Text) : async Nat {
     if (not AccessControl.hasPermission(accessControlState, caller, #admin)) {
@@ -211,9 +326,12 @@ actor {
     let id = nextPartnerId;
     nextPartnerId += 1;
 
+    let dsaCode = "DSA-" # padToFourDigits(id);
+
     let partner : DsaPartner = {
       name;
       contact;
+      dsaCode;
     };
 
     dsaPartners.add(id, partner);
@@ -227,6 +345,57 @@ actor {
     dsaPartners.values().toArray().sort();
   };
 
+  // DSA Payout Records
+  public shared ({ caller }) func addPayoutRecord(connectorId : Nat, amount : Float, month : Text) : async Nat {
+    if (not AccessControl.hasPermission(accessControlState, caller, #admin)) {
+      Runtime.trap("Unauthorized: Only admins can add payout records");
+    };
+
+    if (amount < 0) {
+      Runtime.trap("Payout amount must be positive");
+    };
+
+    // Verify the referenced connector exists
+    if (not dsaConnectors.containsKey(connectorId)) {
+      Runtime.trap("Referenced DSA connector does not exist");
+    };
+
+    let id = nextPayoutId;
+    nextPayoutId += 1;
+
+    let payout : DsaPayoutRecord = {
+      id;
+      connectorId;
+      amount;
+      month;
+      status = #pending;
+    };
+
+    dsaPayoutRecords.add(id, payout);
+    id;
+  };
+
+  public shared ({ caller }) func updatePayoutStatus(id : Nat, status : PayoutStatus) : async () {
+    if (not AccessControl.hasPermission(accessControlState, caller, #admin)) {
+      Runtime.trap("Unauthorized: Only admins can update payout status");
+    };
+
+    switch (dsaPayoutRecords.get(id)) {
+      case (null) { Runtime.trap("Payout record not found") };
+      case (?payout) {
+        let updatedPayout = { payout with status };
+        dsaPayoutRecords.add(id, updatedPayout);
+      };
+    };
+  };
+
+  public query ({ caller }) func getAllPayouts() : async [DsaPayoutRecord] {
+    if (not AccessControl.hasPermission(accessControlState, caller, #user)) {
+      Runtime.trap("Unauthorized: Only users can view payouts");
+    };
+    dsaPayoutRecords.values().toArray().sort();
+  };
+
   // Employee Management
   public shared ({ caller }) func addEmployee(name : Text, role : Text) : async Nat {
     if (not AccessControl.hasPermission(accessControlState, caller, #admin)) {
@@ -237,6 +406,7 @@ actor {
     nextEmployeeId += 1;
 
     let employee : Employee = {
+      id;
       name;
       role;
     };
@@ -245,11 +415,33 @@ actor {
     id;
   };
 
+  public shared ({ caller }) func updateEmployee(id : Nat, name : Text, role : Text) : async () {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
+      Runtime.trap("Unauthorized: Only admins can update employees");
+    };
+    switch (employees.get(id)) {
+      case (null) { Runtime.trap("Employee not found") };
+      case (?employee) {
+        employees.add(id, { employee with name; role });
+      };
+    };
+  };
+
   public query ({ caller }) func getAllEmployees() : async [Employee] {
     if (not AccessControl.hasPermission(accessControlState, caller, #user)) {
       Runtime.trap("Unauthorized: Only users can view employees");
     };
     employees.values().toArray().sort();
+  };
+
+  public shared ({ caller }) func removeEmployee(id : Nat) : async () {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
+      Runtime.trap("Unauthorized: Only admins can remove employees");
+    };
+    switch (employees.get(id)) {
+      case (null) { Runtime.trap("Employee not found") };
+      case (?_) { ignore employees.remove(id) };
+    };
   };
 
   // Attendance Management
@@ -367,8 +559,7 @@ actor {
       Runtime.trap("Unauthorized: Only users can view entries");
     };
 
-    let iter = accountEntries.values();
-    iter.toArray().sort();
+    accountEntries.values().toArray().sort();
   };
 
   public query ({ caller }) func getAccountingSummary() : async AccountingSummary {
@@ -376,8 +567,7 @@ actor {
       Runtime.trap("Unauthorized: Only users can access");
     };
 
-    let iter = accountEntries.values();
-    let entries = iter.toArray();
+    let entries = accountEntries.values().toArray();
     var totalIncome : Float = 0;
     var totalExpenses : Float = 0;
 
@@ -396,6 +586,41 @@ actor {
     };
   };
 
+  // Admin Panel - getAllUsers returns all registered users with their roles
+  public query ({ caller }) func getAllUsers() : async [(Principal, AccessControl.UserRole)] {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
+      Runtime.trap("Unauthorized: Only admins can view all users");
+    };
+    userProfiles.keys().toArray().map(
+      func(principal) {
+        (principal, AccessControl.getUserRole(accessControlState, principal));
+      }
+    );
+  };
+
+  // Admin Panel - claimAdminIfNoneExists is PUBLIC for bootstrap
+  public shared ({ caller }) func claimAdminIfNoneExists() : async Bool {
+    // This is a PUBLIC function - no authorization check
+    // Check if any admin exists by iterating through all users with profiles
+    let allUsers = userProfiles.keys().toArray();
+    var hasAdmin = false;
+    
+    for (user in allUsers.values()) {
+      if (AccessControl.isAdmin(accessControlState, user)) {
+        hasAdmin := true;
+      };
+    };
+
+    if (not hasAdmin) {
+      // No admins exist, assign admin role to caller
+      AccessControl.assignRole(accessControlState, caller, caller, #admin);
+      true;
+    } else {
+      // Admins already exist, do nothing
+      false;
+    };
+  };
+
   // Dashboard
   public query ({ caller }) func getSummaryStats() : async SummaryStats {
     if (not AccessControl.hasPermission(accessControlState, caller, #user)) {
@@ -407,6 +632,7 @@ actor {
       employeeCount = employees.size();
       invoiceCount = invoices.size();
       accountingEntryCount = accountEntries.size();
+      connectorCount = dsaConnectors.size();
     };
   };
 };

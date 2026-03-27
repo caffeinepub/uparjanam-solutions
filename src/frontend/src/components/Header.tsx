@@ -14,6 +14,7 @@ const PAGE_TITLES: Record<Page, string> = {
   attendance: "Attendance",
   invoices: "Invoice Generator",
   accounting: "Accounting",
+  "admin-panel": "Admin Panel",
 };
 
 const NOTIFICATIONS = [

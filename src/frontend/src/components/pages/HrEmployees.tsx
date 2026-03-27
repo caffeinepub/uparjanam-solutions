@@ -1,3 +1,14 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -16,9 +27,11 @@ import {
   Download,
   FileText,
   Loader2,
+  Pencil,
   Plus,
   Printer,
   Receipt,
+  Trash2,
   User,
   UserCheck,
   X,
@@ -26,7 +39,12 @@ import {
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useAddEmployee, useAllEmployees } from "../../hooks/useQueries";
+import {
+  useAddEmployee,
+  useAllEmployees,
+  useRemoveEmployee,
+  useUpdateEmployee,
+} from "../../hooks/useQueries";
 import {
   generateJoiningLetter,
   generateOfferLetter,
@@ -34,6 +52,7 @@ import {
 } from "../../utils/documentGenerator";
 
 interface EmpData {
+  id: bigint;
   name: string;
   role: string;
 }
@@ -508,6 +527,162 @@ function SalarySlipDialog({
   );
 }
 
+// ── Edit Employee Dialog ────────────────────────────────────────────────────
+function EditEmployeeDialog({
+  employee,
+}: {
+  employee: EmpData;
+}) {
+  const updateEmployee = useUpdateEmployee();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(employee.name);
+  const [role, setRole] = useState(employee.role);
+
+  const handleOpen = (val: boolean) => {
+    if (val) {
+      setName(employee.name);
+      setRole(employee.role);
+    }
+    setOpen(val);
+  };
+
+  const handleSave = async () => {
+    if (!name.trim() || !role.trim()) return;
+    try {
+      await updateEmployee.mutateAsync({
+        id: employee.id,
+        name: name.trim(),
+        role: role.trim(),
+      });
+      toast.success("Employee updated");
+      setOpen(false);
+    } catch {
+      toast.error("Failed to update employee");
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpen}>
+      <DialogTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5 text-xs"
+          data-ocid="hr.edit_button"
+        >
+          <Pencil size={13} /> Edit
+        </Button>
+      </DialogTrigger>
+      <DialogContent data-ocid="hr.edit.dialog">
+        <DialogHeader>
+          <DialogTitle>Edit Employee — {employee.name}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="space-y-1.5">
+            <Label>Full Name</Label>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Employee name"
+              data-ocid="hr.edit.name.input"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Role / Designation</Label>
+            <Input
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              placeholder="e.g. Loan Officer"
+              data-ocid="hr.edit.role.input"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => setOpen(false)}
+            data-ocid="hr.edit.cancel_button"
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSave}
+            disabled={updateEmployee.isPending || !name.trim() || !role.trim()}
+            data-ocid="hr.edit.save_button"
+          >
+            {updateEmployee.isPending ? (
+              <Loader2 size={14} className="animate-spin mr-1" />
+            ) : null}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Delete Employee Button ──────────────────────────────────────────────────
+function DeleteEmployeeButton({
+  employee,
+  empIndex,
+}: {
+  employee: EmpData;
+  empIndex: number;
+}) {
+  const removeEmployee = useRemoveEmployee();
+
+  const handleConfirm = async () => {
+    try {
+      await removeEmployee.mutateAsync(employee.id);
+      toast.success("Employee removed");
+    } catch {
+      toast.error("Failed to remove employee");
+    }
+  };
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5 text-xs text-destructive border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+          disabled={removeEmployee.isPending}
+          data-ocid={`hr.delete_button.${empIndex}`}
+        >
+          {removeEmployee.isPending ? (
+            <Loader2 size={13} className="animate-spin" />
+          ) : (
+            <Trash2 size={13} />
+          )}
+          Delete
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent data-ocid={`hr.delete.dialog.${empIndex}`}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Remove Employee</AlertDialogTitle>
+          <AlertDialogDescription>
+            Are you sure you want to remove <strong>{employee.name}</strong>?
+            This action cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel data-ocid={`hr.delete.cancel_button.${empIndex}`}>
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction
+            onClick={handleConfirm}
+            className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+            data-ocid={`hr.delete.confirm_button.${empIndex}`}
+          >
+            Yes, Remove
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 // ── Action Buttons Group ─────────────────────────────────────────────────────
 function EmployeeActions({
   employee,
@@ -520,6 +695,8 @@ function EmployeeActions({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
+      <EditEmployeeDialog employee={employee} />
+      <DeleteEmployeeButton employee={employee} empIndex={empIndex} />
       <OfferLetterDialog
         employee={employee}
         empIndex={empIndex}
@@ -734,9 +911,9 @@ export default function HrEmployees() {
                           </span>
                         </div>
                       </div>
-                      <div className="mt-3 pt-3 border-t border-border flex flex-wrap items-center gap-1.5 mt-1">
+                      <div className="mt-3 pt-3 border-t border-border flex flex-wrap items-center gap-1.5">
                         <span className="text-xs text-muted-foreground mr-1">
-                          Documents:
+                          Actions:
                         </span>
                         <EmployeeActions
                           employee={emp}

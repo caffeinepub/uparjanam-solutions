@@ -101,6 +101,13 @@ export interface SummaryStats {
     partnerCount: bigint;
     loanCount: bigint;
     accountingEntryCount: bigint;
+    connectorCount: bigint;
+}
+export interface Invoice {
+    id: bigint;
+    status: InvoiceStatus;
+    clientName: string;
+    amount: number;
 }
 export interface AccountEntry {
     id: bigint;
@@ -113,7 +120,24 @@ export interface AccountEntry {
 }
 export interface DsaPartner {
     contact: string;
+    dsaCode: string;
     name: string;
+}
+export interface DsaConnector {
+    id: bigint;
+    contact: string;
+    commissionSlabs: string;
+    name: string;
+    commissionPct: number;
+    commissionType: string;
+    connectorCode: string;
+}
+export interface DsaPayoutRecord {
+    id: bigint;
+    status: PayoutStatus;
+    month: string;
+    connectorId: bigint;
+    amount: number;
 }
 export interface LoanApplication {
     id: bigint;
@@ -121,19 +145,14 @@ export interface LoanApplication {
     applicantName: string;
     amount: number;
 }
-export interface Invoice {
-    id: bigint;
-    status: InvoiceStatus;
-    clientName: string;
-    amount: number;
-}
-export interface Employee {
-    name: string;
-    role: string;
-}
 export interface AttendanceRecord {
     employeeId: bigint;
     timestamp: bigint;
+}
+export interface Employee {
+    id: bigint;
+    name: string;
+    role: string;
 }
 export interface UserProfile {
     name: string;
@@ -153,6 +172,10 @@ export enum LoanStatus {
     approved = "approved",
     rejected = "rejected"
 }
+export enum PayoutStatus {
+    pending = "pending",
+    paid = "paid"
+}
 export enum UserRole {
     admin = "admin",
     user = "user",
@@ -160,30 +183,41 @@ export enum UserRole {
 }
 export interface backendInterface {
     _initializeAccessControlWithSecret(userSecret: string): Promise<void>;
+    addDsaConnector(name: string, contact: string, commissionType: string, commissionPct: number, commissionSlabs: string): Promise<bigint>;
     addDsaPartner(name: string, contact: string): Promise<bigint>;
     addEmployee(name: string, role: string): Promise<bigint>;
+    addPayoutRecord(connectorId: bigint, amount: number, month: string): Promise<bigint>;
     assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
+    claimAdminIfNoneExists(): Promise<boolean>;
     createAccountEntry(title: string, description: string, amount: number, entryType: AccountingEntryType, category: string): Promise<bigint>;
     createInvoice(clientName: string, amount: number): Promise<bigint>;
     createLoanApplication(applicantName: string, amount: number): Promise<bigint>;
     getAccountingSummary(): Promise<AccountingSummary>;
     getAllAccountEntries(): Promise<Array<AccountEntry>>;
+    getAllConnectors(): Promise<Array<DsaConnector>>;
     getAllEmployees(): Promise<Array<Employee>>;
     getAllInvoices(): Promise<Array<Invoice>>;
     getAllLoans(): Promise<Array<LoanApplication>>;
     getAllPartners(): Promise<Array<DsaPartner>>;
+    getAllPayouts(): Promise<Array<DsaPayoutRecord>>;
+    getAllUsers(): Promise<Array<[Principal, UserRole]>>;
     getAttendanceHistory(employeeId: bigint): Promise<Array<AttendanceRecord>>;
     getCallerUserProfile(): Promise<UserProfile | null>;
     getCallerUserRole(): Promise<UserRole>;
     getSummaryStats(): Promise<SummaryStats>;
-    getUserProfile(user: Principal): Promise<UserProfile | null>;
+    getUserProfile(arg0: {
+        user: Principal;
+    }): Promise<UserProfile | null>;
     isCallerAdmin(): Promise<boolean>;
     markAttendance(employeeId: bigint): Promise<void>;
     saveCallerUserProfile(profile: UserProfile): Promise<void>;
+    updateDsaConnector(id: bigint, name: string, contact: string, commissionType: string, commissionPct: number, commissionSlabs: string): Promise<void>;
+    updateEmployee(id: bigint, name: string, role: string): Promise<void>;
     updateInvoiceStatus(invoiceId: bigint, status: InvoiceStatus): Promise<void>;
     updateLoanStatus(loanId: bigint, status: LoanStatus): Promise<void>;
+    updatePayoutStatus(id: bigint, status: PayoutStatus): Promise<void>;
 }
-import type { AccountEntry as _AccountEntry, AccountingEntryType as _AccountingEntryType, Invoice as _Invoice, InvoiceStatus as _InvoiceStatus, LoanApplication as _LoanApplication, LoanStatus as _LoanStatus, UserProfile as _UserProfile, UserRole as _UserRole } from "./declarations/backend.did.d.ts";
+import type { AccountEntry as _AccountEntry, AccountingEntryType as _AccountingEntryType, DsaPayoutRecord as _DsaPayoutRecord, Invoice as _Invoice, InvoiceStatus as _InvoiceStatus, LoanApplication as _LoanApplication, LoanStatus as _LoanStatus, PayoutStatus as _PayoutStatus, UserProfile as _UserProfile, UserRole as _UserRole } from "./declarations/backend.did.d.ts";
 export class Backend implements backendInterface {
     constructor(private actor: ActorSubclass<_SERVICE>, private _uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, private _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, private processError?: (error: unknown) => never){}
     async _initializeAccessControlWithSecret(arg0: string): Promise<void> {
@@ -197,6 +231,20 @@ export class Backend implements backendInterface {
             }
         } else {
             const result = await this.actor._initializeAccessControlWithSecret(arg0);
+            return result;
+        }
+    }
+    async addDsaConnector(arg0: string, arg1: string, arg2: string, arg3: number, arg4: string): Promise<bigint> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.addDsaConnector(arg0, arg1, arg2, arg3, arg4);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.addDsaConnector(arg0, arg1, arg2, arg3, arg4);
             return result;
         }
     }
@@ -228,6 +276,20 @@ export class Backend implements backendInterface {
             return result;
         }
     }
+    async addPayoutRecord(arg0: bigint, arg1: number, arg2: string): Promise<bigint> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.addPayoutRecord(arg0, arg1, arg2);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.addPayoutRecord(arg0, arg1, arg2);
+            return result;
+        }
+    }
     async assignCallerUserRole(arg0: Principal, arg1: UserRole): Promise<void> {
         if (this.processError) {
             try {
@@ -239,6 +301,20 @@ export class Backend implements backendInterface {
             }
         } else {
             const result = await this.actor.assignCallerUserRole(arg0, to_candid_UserRole_n1(this._uploadFile, this._downloadFile, arg1));
+            return result;
+        }
+    }
+    async claimAdminIfNoneExists(): Promise<boolean> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.claimAdminIfNoneExists();
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.claimAdminIfNoneExists();
             return result;
         }
     }
@@ -312,6 +388,20 @@ export class Backend implements backendInterface {
             return from_candid_vec_n5(this._uploadFile, this._downloadFile, result);
         }
     }
+    async getAllConnectors(): Promise<Array<DsaConnector>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getAllConnectors();
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getAllConnectors();
+            return result;
+        }
+    }
     async getAllEmployees(): Promise<Array<Employee>> {
         if (this.processError) {
             try {
@@ -368,6 +458,34 @@ export class Backend implements backendInterface {
             return result;
         }
     }
+    async getAllPayouts(): Promise<Array<DsaPayoutRecord>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getAllPayouts();
+                return from_candid_vec_n20(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getAllPayouts();
+            return from_candid_vec_n20(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getAllUsers(): Promise<Array<[Principal, UserRole]>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getAllUsers();
+                return from_candid_vec_n25(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getAllUsers();
+            return from_candid_vec_n25(this._uploadFile, this._downloadFile, result);
+        }
+    }
     async getAttendanceHistory(arg0: bigint): Promise<Array<AttendanceRecord>> {
         if (this.processError) {
             try {
@@ -386,28 +504,28 @@ export class Backend implements backendInterface {
         if (this.processError) {
             try {
                 const result = await this.actor.getCallerUserProfile();
-                return from_candid_opt_n20(this._uploadFile, this._downloadFile, result);
+                return from_candid_opt_n29(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getCallerUserProfile();
-            return from_candid_opt_n20(this._uploadFile, this._downloadFile, result);
+            return from_candid_opt_n29(this._uploadFile, this._downloadFile, result);
         }
     }
     async getCallerUserRole(): Promise<UserRole> {
         if (this.processError) {
             try {
                 const result = await this.actor.getCallerUserRole();
-                return from_candid_UserRole_n21(this._uploadFile, this._downloadFile, result);
+                return from_candid_UserRole_n27(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getCallerUserRole();
-            return from_candid_UserRole_n21(this._uploadFile, this._downloadFile, result);
+            return from_candid_UserRole_n27(this._uploadFile, this._downloadFile, result);
         }
     }
     async getSummaryStats(): Promise<SummaryStats> {
@@ -424,18 +542,20 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async getUserProfile(arg0: Principal): Promise<UserProfile | null> {
+    async getUserProfile(arg0: {
+        user: Principal;
+    }): Promise<UserProfile | null> {
         if (this.processError) {
             try {
                 const result = await this.actor.getUserProfile(arg0);
-                return from_candid_opt_n20(this._uploadFile, this._downloadFile, result);
+                return from_candid_opt_n29(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getUserProfile(arg0);
-            return from_candid_opt_n20(this._uploadFile, this._downloadFile, result);
+            return from_candid_opt_n29(this._uploadFile, this._downloadFile, result);
         }
     }
     async isCallerAdmin(): Promise<boolean> {
@@ -480,31 +600,73 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async updateInvoiceStatus(arg0: bigint, arg1: InvoiceStatus): Promise<void> {
+    async updateDsaConnector(arg0: bigint, arg1: string, arg2: string, arg3: string, arg4: number, arg5: string): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.updateInvoiceStatus(arg0, to_candid_InvoiceStatus_n23(this._uploadFile, this._downloadFile, arg1));
+                const result = await this.actor.updateDsaConnector(arg0, arg1, arg2, arg3, arg4, arg5);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.updateInvoiceStatus(arg0, to_candid_InvoiceStatus_n23(this._uploadFile, this._downloadFile, arg1));
+            const result = await this.actor.updateDsaConnector(arg0, arg1, arg2, arg3, arg4, arg5);
+            return result;
+        }
+    }
+    async updateEmployee(arg0: bigint, arg1: string, arg2: string): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.updateEmployee(arg0, arg1, arg2);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.updateEmployee(arg0, arg1, arg2);
+            return result;
+        }
+    }
+    async updateInvoiceStatus(arg0: bigint, arg1: InvoiceStatus): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.updateInvoiceStatus(arg0, to_candid_InvoiceStatus_n30(this._uploadFile, this._downloadFile, arg1));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.updateInvoiceStatus(arg0, to_candid_InvoiceStatus_n30(this._uploadFile, this._downloadFile, arg1));
             return result;
         }
     }
     async updateLoanStatus(arg0: bigint, arg1: LoanStatus): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.updateLoanStatus(arg0, to_candid_LoanStatus_n25(this._uploadFile, this._downloadFile, arg1));
+                const result = await this.actor.updateLoanStatus(arg0, to_candid_LoanStatus_n32(this._uploadFile, this._downloadFile, arg1));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.updateLoanStatus(arg0, to_candid_LoanStatus_n25(this._uploadFile, this._downloadFile, arg1));
+            const result = await this.actor.updateLoanStatus(arg0, to_candid_LoanStatus_n32(this._uploadFile, this._downloadFile, arg1));
+            return result;
+        }
+    }
+    async updatePayoutStatus(arg0: bigint, arg1: PayoutStatus): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.updatePayoutStatus(arg0, to_candid_PayoutStatus_n34(this._uploadFile, this._downloadFile, arg1));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.updatePayoutStatus(arg0, to_candid_PayoutStatus_n34(this._uploadFile, this._downloadFile, arg1));
             return result;
         }
     }
@@ -514,6 +676,9 @@ function from_candid_AccountEntry_n6(_uploadFile: (file: ExternalBlob) => Promis
 }
 function from_candid_AccountingEntryType_n8(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _AccountingEntryType): AccountingEntryType {
     return from_candid_variant_n9(_uploadFile, _downloadFile, value);
+}
+function from_candid_DsaPayoutRecord_n21(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _DsaPayoutRecord): DsaPayoutRecord {
+    return from_candid_record_n22(_uploadFile, _downloadFile, value);
 }
 function from_candid_InvoiceStatus_n13(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _InvoiceStatus): InvoiceStatus {
     return from_candid_variant_n14(_uploadFile, _downloadFile, value);
@@ -527,10 +692,13 @@ function from_candid_LoanApplication_n16(_uploadFile: (file: ExternalBlob) => Pr
 function from_candid_LoanStatus_n18(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _LoanStatus): LoanStatus {
     return from_candid_variant_n19(_uploadFile, _downloadFile, value);
 }
-function from_candid_UserRole_n21(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserRole): UserRole {
-    return from_candid_variant_n22(_uploadFile, _downloadFile, value);
+function from_candid_PayoutStatus_n23(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _PayoutStatus): PayoutStatus {
+    return from_candid_variant_n24(_uploadFile, _downloadFile, value);
 }
-function from_candid_opt_n20(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_UserProfile]): UserProfile | null {
+function from_candid_UserRole_n27(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserRole): UserRole {
+    return from_candid_variant_n28(_uploadFile, _downloadFile, value);
+}
+function from_candid_opt_n29(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_UserProfile]): UserProfile | null {
     return value.length === 0 ? null : value[0];
 }
 function from_candid_record_n12(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
@@ -569,6 +737,27 @@ function from_candid_record_n17(_uploadFile: (file: ExternalBlob) => Promise<Uin
         amount: value.amount
     };
 }
+function from_candid_record_n22(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: bigint;
+    status: _PayoutStatus;
+    month: string;
+    connectorId: bigint;
+    amount: number;
+}): {
+    id: bigint;
+    status: PayoutStatus;
+    month: string;
+    connectorId: bigint;
+    amount: number;
+} {
+    return {
+        id: value.id,
+        status: from_candid_PayoutStatus_n23(_uploadFile, _downloadFile, value.status),
+        month: value.month,
+        connectorId: value.connectorId,
+        amount: value.amount
+    };
+}
 function from_candid_record_n7(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     id: bigint;
     title: string;
@@ -596,6 +785,12 @@ function from_candid_record_n7(_uploadFile: (file: ExternalBlob) => Promise<Uint
         amount: value.amount
     };
 }
+function from_candid_tuple_n26(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [Principal, _UserRole]): [Principal, UserRole] {
+    return [
+        value[0],
+        from_candid_UserRole_n27(_uploadFile, _downloadFile, value[1])
+    ];
+}
 function from_candid_variant_n14(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     paid: null;
 } | {
@@ -612,7 +807,14 @@ function from_candid_variant_n19(_uploadFile: (file: ExternalBlob) => Promise<Ui
 }): LoanStatus {
     return "pending" in value ? LoanStatus.pending : "approved" in value ? LoanStatus.approved : "rejected" in value ? LoanStatus.rejected : value;
 }
-function from_candid_variant_n22(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n24(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    pending: null;
+} | {
+    paid: null;
+}): PayoutStatus {
+    return "pending" in value ? PayoutStatus.pending : "paid" in value ? PayoutStatus.paid : value;
+}
+function from_candid_variant_n28(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     admin: null;
 } | {
     user: null;
@@ -634,17 +836,26 @@ function from_candid_vec_n10(_uploadFile: (file: ExternalBlob) => Promise<Uint8A
 function from_candid_vec_n15(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_LoanApplication>): Array<LoanApplication> {
     return value.map((x)=>from_candid_LoanApplication_n16(_uploadFile, _downloadFile, x));
 }
+function from_candid_vec_n20(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_DsaPayoutRecord>): Array<DsaPayoutRecord> {
+    return value.map((x)=>from_candid_DsaPayoutRecord_n21(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n25(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<[Principal, _UserRole]>): Array<[Principal, UserRole]> {
+    return value.map((x)=>from_candid_tuple_n26(_uploadFile, _downloadFile, x));
+}
 function from_candid_vec_n5(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_AccountEntry>): Array<AccountEntry> {
     return value.map((x)=>from_candid_AccountEntry_n6(_uploadFile, _downloadFile, x));
 }
 function to_candid_AccountingEntryType_n3(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: AccountingEntryType): _AccountingEntryType {
     return to_candid_variant_n4(_uploadFile, _downloadFile, value);
 }
-function to_candid_InvoiceStatus_n23(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: InvoiceStatus): _InvoiceStatus {
-    return to_candid_variant_n24(_uploadFile, _downloadFile, value);
+function to_candid_InvoiceStatus_n30(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: InvoiceStatus): _InvoiceStatus {
+    return to_candid_variant_n31(_uploadFile, _downloadFile, value);
 }
-function to_candid_LoanStatus_n25(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: LoanStatus): _LoanStatus {
-    return to_candid_variant_n26(_uploadFile, _downloadFile, value);
+function to_candid_LoanStatus_n32(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: LoanStatus): _LoanStatus {
+    return to_candid_variant_n33(_uploadFile, _downloadFile, value);
+}
+function to_candid_PayoutStatus_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: PayoutStatus): _PayoutStatus {
+    return to_candid_variant_n35(_uploadFile, _downloadFile, value);
 }
 function to_candid_UserRole_n1(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserRole): _UserRole {
     return to_candid_variant_n2(_uploadFile, _downloadFile, value);
@@ -664,7 +875,7 @@ function to_candid_variant_n2(_uploadFile: (file: ExternalBlob) => Promise<Uint8
         guest: null
     } : value;
 }
-function to_candid_variant_n24(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: InvoiceStatus): {
+function to_candid_variant_n31(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: InvoiceStatus): {
     paid: null;
 } | {
     unpaid: null;
@@ -675,7 +886,7 @@ function to_candid_variant_n24(_uploadFile: (file: ExternalBlob) => Promise<Uint
         unpaid: null
     } : value;
 }
-function to_candid_variant_n26(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: LoanStatus): {
+function to_candid_variant_n33(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: LoanStatus): {
     pending: null;
 } | {
     approved: null;
@@ -688,6 +899,17 @@ function to_candid_variant_n26(_uploadFile: (file: ExternalBlob) => Promise<Uint
         approved: null
     } : value == LoanStatus.rejected ? {
         rejected: null
+    } : value;
+}
+function to_candid_variant_n35(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: PayoutStatus): {
+    pending: null;
+} | {
+    paid: null;
+} {
+    return value == PayoutStatus.pending ? {
+        pending: null
+    } : value == PayoutStatus.paid ? {
+        paid: null
     } : value;
 }
 function to_candid_variant_n4(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: AccountingEntryType): {

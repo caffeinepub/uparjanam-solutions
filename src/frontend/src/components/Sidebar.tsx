@@ -18,6 +18,7 @@ import {
   Moon,
   Receipt,
   Settings,
+  Shield,
   Sun,
   TrendingUp,
   Upload,
@@ -42,7 +43,8 @@ export type Page =
   | "hr-employees"
   | "attendance"
   | "invoices"
-  | "accounting";
+  | "accounting"
+  | "admin-panel";
 
 const navItems: { id: Page; label: string; icon: React.ReactNode }[] = [
   { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
@@ -52,6 +54,7 @@ const navItems: { id: Page; label: string; icon: React.ReactNode }[] = [
   { id: "attendance", label: "Attendance", icon: <CalendarCheck size={18} /> },
   { id: "invoices", label: "Invoice Generator", icon: <Receipt size={18} /> },
   { id: "accounting", label: "Accounting", icon: <BookOpen size={18} /> },
+  { id: "admin-panel", label: "Admin Panel", icon: <Shield size={18} /> },
 ];
 
 const accentOptions: { id: AccentColor; hex: string; label: string }[] = [

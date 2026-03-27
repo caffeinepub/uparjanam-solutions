@@ -7,6 +7,7 @@ import Header from "./components/Header";
 import ProfileSetup from "./components/ProfileSetup";
 import Sidebar, { type Page } from "./components/Sidebar";
 import Accounting from "./components/pages/Accounting";
+import AdminPanel from "./components/pages/AdminPanel";
 import Attendance from "./components/pages/Attendance";
 import Dashboard from "./components/pages/Dashboard";
 import DsaPartners from "./components/pages/DsaPartners";
@@ -186,6 +187,9 @@ export default function App() {
                 <InvoiceGenerator key="invoices" />
               )}
               {currentPage === "accounting" && <Accounting key="accounting" />}
+              {currentPage === "admin-panel" && (
+                <AdminPanel key="admin-panel" />
+              )}
             </AnimatePresence>
           </div>
         </main>

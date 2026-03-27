@@ -31,8 +31,28 @@ export interface AttendanceRecord {
   'employeeId' : bigint,
   'timestamp' : bigint,
 }
-export interface DsaPartner { 'contact' : string, 'name' : string }
-export interface Employee { 'name' : string, 'role' : string }
+export interface DsaConnector {
+  'id' : bigint,
+  'contact' : string,
+  'commissionSlabs' : string,
+  'name' : string,
+  'commissionPct' : number,
+  'commissionType' : string,
+  'connectorCode' : string,
+}
+export interface DsaPartner {
+  'contact' : string,
+  'dsaCode' : string,
+  'name' : string,
+}
+export interface DsaPayoutRecord {
+  'id' : bigint,
+  'status' : PayoutStatus,
+  'month' : string,
+  'connectorId' : bigint,
+  'amount' : number,
+}
+export interface Employee { 'id' : bigint, 'name' : string, 'role' : string }
 export interface Invoice {
   'id' : bigint,
   'status' : InvoiceStatus,
@@ -50,12 +70,15 @@ export interface LoanApplication {
 export type LoanStatus = { 'pending' : null } |
   { 'approved' : null } |
   { 'rejected' : null };
+export type PayoutStatus = { 'pending' : null } |
+  { 'paid' : null };
 export interface SummaryStats {
   'employeeCount' : bigint,
   'invoiceCount' : bigint,
   'partnerCount' : bigint,
   'loanCount' : bigint,
   'accountingEntryCount' : bigint,
+  'connectorCount' : bigint,
 }
 export interface UserProfile {
   'name' : string,
@@ -67,9 +90,15 @@ export type UserRole = { 'admin' : null } |
   { 'guest' : null };
 export interface _SERVICE {
   '_initializeAccessControlWithSecret' : ActorMethod<[string], undefined>,
+  'addDsaConnector' : ActorMethod<
+    [string, string, string, number, string],
+    bigint
+  >,
   'addDsaPartner' : ActorMethod<[string, string], bigint>,
   'addEmployee' : ActorMethod<[string, string], bigint>,
+  'addPayoutRecord' : ActorMethod<[bigint, number, string], bigint>,
   'assignCallerUserRole' : ActorMethod<[Principal, UserRole], undefined>,
+  'claimAdminIfNoneExists' : ActorMethod<[], boolean>,
   'createAccountEntry' : ActorMethod<
     [string, string, number, AccountingEntryType, string],
     bigint
@@ -78,20 +107,29 @@ export interface _SERVICE {
   'createLoanApplication' : ActorMethod<[string, number], bigint>,
   'getAccountingSummary' : ActorMethod<[], AccountingSummary>,
   'getAllAccountEntries' : ActorMethod<[], Array<AccountEntry>>,
+  'getAllConnectors' : ActorMethod<[], Array<DsaConnector>>,
   'getAllEmployees' : ActorMethod<[], Array<Employee>>,
   'getAllInvoices' : ActorMethod<[], Array<Invoice>>,
   'getAllLoans' : ActorMethod<[], Array<LoanApplication>>,
   'getAllPartners' : ActorMethod<[], Array<DsaPartner>>,
+  'getAllPayouts' : ActorMethod<[], Array<DsaPayoutRecord>>,
+  'getAllUsers' : ActorMethod<[], Array<[Principal, UserRole]>>,
   'getAttendanceHistory' : ActorMethod<[bigint], Array<AttendanceRecord>>,
   'getCallerUserProfile' : ActorMethod<[], [] | [UserProfile]>,
   'getCallerUserRole' : ActorMethod<[], UserRole>,
   'getSummaryStats' : ActorMethod<[], SummaryStats>,
-  'getUserProfile' : ActorMethod<[Principal], [] | [UserProfile]>,
+  'getUserProfile' : ActorMethod<[{ 'user' : Principal }], [] | [UserProfile]>,
   'isCallerAdmin' : ActorMethod<[], boolean>,
   'markAttendance' : ActorMethod<[bigint], undefined>,
   'saveCallerUserProfile' : ActorMethod<[UserProfile], undefined>,
+  'updateDsaConnector' : ActorMethod<
+    [bigint, string, string, string, number, string],
+    undefined
+  >,
+  'updateEmployee' : ActorMethod<[bigint, string, string], undefined>,
   'updateInvoiceStatus' : ActorMethod<[bigint, InvoiceStatus], undefined>,
   'updateLoanStatus' : ActorMethod<[bigint, LoanStatus], undefined>,
+  'updatePayoutStatus' : ActorMethod<[bigint, PayoutStatus], undefined>,
 }
 export declare const idlService: IDL.ServiceClass;
 export declare const idlInitArgs: IDL.Type[];

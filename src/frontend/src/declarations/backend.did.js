@@ -32,7 +32,20 @@ export const AccountEntry = IDL.Record({
   'category' : IDL.Text,
   'amount' : IDL.Float64,
 });
-export const Employee = IDL.Record({ 'name' : IDL.Text, 'role' : IDL.Text });
+export const DsaConnector = IDL.Record({
+  'id' : IDL.Nat,
+  'contact' : IDL.Text,
+  'commissionSlabs' : IDL.Text,
+  'name' : IDL.Text,
+  'commissionPct' : IDL.Float64,
+  'commissionType' : IDL.Text,
+  'connectorCode' : IDL.Text,
+});
+export const Employee = IDL.Record({
+  'id' : IDL.Nat,
+  'name' : IDL.Text,
+  'role' : IDL.Text,
+});
 export const InvoiceStatus = IDL.Variant({
   'paid' : IDL.Null,
   'unpaid' : IDL.Null,
@@ -56,7 +69,19 @@ export const LoanApplication = IDL.Record({
 });
 export const DsaPartner = IDL.Record({
   'contact' : IDL.Text,
+  'dsaCode' : IDL.Text,
   'name' : IDL.Text,
+});
+export const PayoutStatus = IDL.Variant({
+  'pending' : IDL.Null,
+  'paid' : IDL.Null,
+});
+export const DsaPayoutRecord = IDL.Record({
+  'id' : IDL.Nat,
+  'status' : PayoutStatus,
+  'month' : IDL.Text,
+  'connectorId' : IDL.Nat,
+  'amount' : IDL.Float64,
 });
 export const AttendanceRecord = IDL.Record({
   'employeeId' : IDL.Nat,
@@ -73,13 +98,21 @@ export const SummaryStats = IDL.Record({
   'partnerCount' : IDL.Nat,
   'loanCount' : IDL.Nat,
   'accountingEntryCount' : IDL.Nat,
+  'connectorCount' : IDL.Nat,
 });
 
 export const idlService = IDL.Service({
   '_initializeAccessControlWithSecret' : IDL.Func([IDL.Text], [], []),
+  'addDsaConnector' : IDL.Func(
+      [IDL.Text, IDL.Text, IDL.Text, IDL.Float64, IDL.Text],
+      [IDL.Nat],
+      [],
+    ),
   'addDsaPartner' : IDL.Func([IDL.Text, IDL.Text], [IDL.Nat], []),
   'addEmployee' : IDL.Func([IDL.Text, IDL.Text], [IDL.Nat], []),
+  'addPayoutRecord' : IDL.Func([IDL.Nat, IDL.Float64, IDL.Text], [IDL.Nat], []),
   'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
+  'claimAdminIfNoneExists' : IDL.Func([], [IDL.Bool], []),
   'createAccountEntry' : IDL.Func(
       [IDL.Text, IDL.Text, IDL.Float64, AccountingEntryType, IDL.Text],
       [IDL.Nat],
@@ -89,10 +122,17 @@ export const idlService = IDL.Service({
   'createLoanApplication' : IDL.Func([IDL.Text, IDL.Float64], [IDL.Nat], []),
   'getAccountingSummary' : IDL.Func([], [AccountingSummary], ['query']),
   'getAllAccountEntries' : IDL.Func([], [IDL.Vec(AccountEntry)], ['query']),
+  'getAllConnectors' : IDL.Func([], [IDL.Vec(DsaConnector)], ['query']),
   'getAllEmployees' : IDL.Func([], [IDL.Vec(Employee)], ['query']),
   'getAllInvoices' : IDL.Func([], [IDL.Vec(Invoice)], ['query']),
   'getAllLoans' : IDL.Func([], [IDL.Vec(LoanApplication)], ['query']),
   'getAllPartners' : IDL.Func([], [IDL.Vec(DsaPartner)], ['query']),
+  'getAllPayouts' : IDL.Func([], [IDL.Vec(DsaPayoutRecord)], ['query']),
+  'getAllUsers' : IDL.Func(
+      [],
+      [IDL.Vec(IDL.Tuple(IDL.Principal, UserRole))],
+      ['query'],
+    ),
   'getAttendanceHistory' : IDL.Func(
       [IDL.Nat],
       [IDL.Vec(AttendanceRecord)],
@@ -102,15 +142,22 @@ export const idlService = IDL.Service({
   'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
   'getSummaryStats' : IDL.Func([], [SummaryStats], ['query']),
   'getUserProfile' : IDL.Func(
-      [IDL.Principal],
+      [IDL.Record({ 'user' : IDL.Principal })],
       [IDL.Opt(UserProfile)],
       ['query'],
     ),
   'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
   'markAttendance' : IDL.Func([IDL.Nat], [], []),
   'saveCallerUserProfile' : IDL.Func([UserProfile], [], []),
+  'updateDsaConnector' : IDL.Func(
+      [IDL.Nat, IDL.Text, IDL.Text, IDL.Text, IDL.Float64, IDL.Text],
+      [],
+      [],
+    ),
+  'updateEmployee' : IDL.Func([IDL.Nat, IDL.Text, IDL.Text], [], []),
   'updateInvoiceStatus' : IDL.Func([IDL.Nat, InvoiceStatus], [], []),
   'updateLoanStatus' : IDL.Func([IDL.Nat, LoanStatus], [], []),
+  'updatePayoutStatus' : IDL.Func([IDL.Nat, PayoutStatus], [], []),
 });
 
 export const idlInitArgs = [];
@@ -140,7 +187,20 @@ export const idlFactory = ({ IDL }) => {
     'category' : IDL.Text,
     'amount' : IDL.Float64,
   });
-  const Employee = IDL.Record({ 'name' : IDL.Text, 'role' : IDL.Text });
+  const DsaConnector = IDL.Record({
+    'id' : IDL.Nat,
+    'contact' : IDL.Text,
+    'commissionSlabs' : IDL.Text,
+    'name' : IDL.Text,
+    'commissionPct' : IDL.Float64,
+    'commissionType' : IDL.Text,
+    'connectorCode' : IDL.Text,
+  });
+  const Employee = IDL.Record({
+    'id' : IDL.Nat,
+    'name' : IDL.Text,
+    'role' : IDL.Text,
+  });
   const InvoiceStatus = IDL.Variant({ 'paid' : IDL.Null, 'unpaid' : IDL.Null });
   const Invoice = IDL.Record({
     'id' : IDL.Nat,
@@ -159,7 +219,19 @@ export const idlFactory = ({ IDL }) => {
     'applicantName' : IDL.Text,
     'amount' : IDL.Float64,
   });
-  const DsaPartner = IDL.Record({ 'contact' : IDL.Text, 'name' : IDL.Text });
+  const DsaPartner = IDL.Record({
+    'contact' : IDL.Text,
+    'dsaCode' : IDL.Text,
+    'name' : IDL.Text,
+  });
+  const PayoutStatus = IDL.Variant({ 'pending' : IDL.Null, 'paid' : IDL.Null });
+  const DsaPayoutRecord = IDL.Record({
+    'id' : IDL.Nat,
+    'status' : PayoutStatus,
+    'month' : IDL.Text,
+    'connectorId' : IDL.Nat,
+    'amount' : IDL.Float64,
+  });
   const AttendanceRecord = IDL.Record({
     'employeeId' : IDL.Nat,
     'timestamp' : IDL.Int,
@@ -175,13 +247,25 @@ export const idlFactory = ({ IDL }) => {
     'partnerCount' : IDL.Nat,
     'loanCount' : IDL.Nat,
     'accountingEntryCount' : IDL.Nat,
+    'connectorCount' : IDL.Nat,
   });
   
   return IDL.Service({
     '_initializeAccessControlWithSecret' : IDL.Func([IDL.Text], [], []),
+    'addDsaConnector' : IDL.Func(
+        [IDL.Text, IDL.Text, IDL.Text, IDL.Float64, IDL.Text],
+        [IDL.Nat],
+        [],
+      ),
     'addDsaPartner' : IDL.Func([IDL.Text, IDL.Text], [IDL.Nat], []),
     'addEmployee' : IDL.Func([IDL.Text, IDL.Text], [IDL.Nat], []),
+    'addPayoutRecord' : IDL.Func(
+        [IDL.Nat, IDL.Float64, IDL.Text],
+        [IDL.Nat],
+        [],
+      ),
     'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
+    'claimAdminIfNoneExists' : IDL.Func([], [IDL.Bool], []),
     'createAccountEntry' : IDL.Func(
         [IDL.Text, IDL.Text, IDL.Float64, AccountingEntryType, IDL.Text],
         [IDL.Nat],
@@ -191,10 +275,17 @@ export const idlFactory = ({ IDL }) => {
     'createLoanApplication' : IDL.Func([IDL.Text, IDL.Float64], [IDL.Nat], []),
     'getAccountingSummary' : IDL.Func([], [AccountingSummary], ['query']),
     'getAllAccountEntries' : IDL.Func([], [IDL.Vec(AccountEntry)], ['query']),
+    'getAllConnectors' : IDL.Func([], [IDL.Vec(DsaConnector)], ['query']),
     'getAllEmployees' : IDL.Func([], [IDL.Vec(Employee)], ['query']),
     'getAllInvoices' : IDL.Func([], [IDL.Vec(Invoice)], ['query']),
     'getAllLoans' : IDL.Func([], [IDL.Vec(LoanApplication)], ['query']),
     'getAllPartners' : IDL.Func([], [IDL.Vec(DsaPartner)], ['query']),
+    'getAllPayouts' : IDL.Func([], [IDL.Vec(DsaPayoutRecord)], ['query']),
+    'getAllUsers' : IDL.Func(
+        [],
+        [IDL.Vec(IDL.Tuple(IDL.Principal, UserRole))],
+        ['query'],
+      ),
     'getAttendanceHistory' : IDL.Func(
         [IDL.Nat],
         [IDL.Vec(AttendanceRecord)],
@@ -204,15 +295,22 @@ export const idlFactory = ({ IDL }) => {
     'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
     'getSummaryStats' : IDL.Func([], [SummaryStats], ['query']),
     'getUserProfile' : IDL.Func(
-        [IDL.Principal],
+        [IDL.Record({ 'user' : IDL.Principal })],
         [IDL.Opt(UserProfile)],
         ['query'],
       ),
     'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
     'markAttendance' : IDL.Func([IDL.Nat], [], []),
     'saveCallerUserProfile' : IDL.Func([UserProfile], [], []),
+    'updateDsaConnector' : IDL.Func(
+        [IDL.Nat, IDL.Text, IDL.Text, IDL.Text, IDL.Float64, IDL.Text],
+        [],
+        [],
+      ),
+    'updateEmployee' : IDL.Func([IDL.Nat, IDL.Text, IDL.Text], [], []),
     'updateInvoiceStatus' : IDL.Func([IDL.Nat, InvoiceStatus], [], []),
     'updateLoanStatus' : IDL.Func([IDL.Nat, LoanStatus], [], []),
+    'updatePayoutStatus' : IDL.Func([IDL.Nat, PayoutStatus], [], []),
   });
 };
 

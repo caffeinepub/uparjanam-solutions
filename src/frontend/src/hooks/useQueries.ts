@@ -1,9 +1,12 @@
+import type { Principal } from "@icp-sdk/core/principal";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AccountingEntryType,
   InvoiceStatus,
   LoanStatus,
+  PayoutStatus,
   type UserProfile,
+  UserRole,
 } from "../backend.d";
 import { useActor } from "./useActor";
 
@@ -137,6 +140,32 @@ export function useAddEmployee() {
   });
 }
 
+export function useUpdateEmployee() {
+  const { actor } = useActor();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      name,
+      role,
+    }: { id: bigint; name: string; role: string }) =>
+      actor!.updateEmployee(id, name, role),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["employees"] }),
+  });
+}
+
+export function useRemoveEmployee() {
+  const { actor } = useActor();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: bigint) => (actor as any).removeEmployee(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["employees"] });
+      qc.invalidateQueries({ queryKey: ["summaryStats"] });
+    },
+  });
+}
+
 export function useMarkAttendance() {
   const { actor } = useActor();
   const qc = useQueryClient();
@@ -232,4 +261,142 @@ export function useCreateAccountEntry() {
   });
 }
 
-export { LoanStatus, InvoiceStatus, AccountingEntryType };
+export function useAllConnectors() {
+  const { actor, isFetching } = useActor();
+  return useQuery({
+    queryKey: ["connectors"],
+    queryFn: () => actor!.getAllConnectors(),
+    enabled: !!actor && !isFetching,
+  });
+}
+
+export function useAddConnector() {
+  const { actor } = useActor();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      name,
+      contact,
+      commissionType,
+      commissionPct,
+      commissionSlabs,
+    }: {
+      name: string;
+      contact: string;
+      commissionType: string;
+      commissionPct: number;
+      commissionSlabs: string;
+    }) =>
+      actor!.addDsaConnector(
+        name,
+        contact,
+        commissionType,
+        commissionPct,
+        commissionSlabs,
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["connectors"] }),
+  });
+}
+
+export function useUpdateConnector() {
+  const { actor } = useActor();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      name,
+      contact,
+      commissionType,
+      commissionPct,
+      commissionSlabs,
+    }: {
+      id: bigint;
+      name: string;
+      contact: string;
+      commissionType: string;
+      commissionPct: number;
+      commissionSlabs: string;
+    }) =>
+      actor!.updateDsaConnector(
+        id,
+        name,
+        contact,
+        commissionType,
+        commissionPct,
+        commissionSlabs,
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["connectors"] }),
+  });
+}
+
+export function useAllPayouts() {
+  const { actor, isFetching } = useActor();
+  return useQuery({
+    queryKey: ["payouts"],
+    queryFn: () => actor!.getAllPayouts(),
+    enabled: !!actor && !isFetching,
+  });
+}
+
+export function useAddPayout() {
+  const { actor } = useActor();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      connectorId,
+      amount,
+      month,
+    }: { connectorId: bigint; amount: number; month: string }) =>
+      actor!.addPayoutRecord(connectorId, amount, month),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["payouts"] }),
+  });
+}
+
+export function useUpdatePayoutStatus() {
+  const { actor } = useActor();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: bigint; status: PayoutStatus }) =>
+      actor!.updatePayoutStatus(id, status),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["payouts"] }),
+  });
+}
+
+export function useAllUsers() {
+  const { actor, isFetching } = useActor();
+  return useQuery({
+    queryKey: ["allUsers"],
+    queryFn: () => actor!.getAllUsers(),
+    enabled: !!actor && !isFetching,
+  });
+}
+
+export function useAssignUserRole() {
+  const { actor } = useActor();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ user, role }: { user: Principal; role: UserRole }) =>
+      actor!.assignCallerUserRole(user, role),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["allUsers"] }),
+  });
+}
+
+export function useClaimAdminIfNoneExists() {
+  const { actor } = useActor();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => actor!.claimAdminIfNoneExists(),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["isAdmin"] });
+      qc.invalidateQueries({ queryKey: ["allUsers"] });
+    },
+  });
+}
+
+export {
+  LoanStatus,
+  InvoiceStatus,
+  AccountingEntryType,
+  PayoutStatus,
+  UserRole,
+};
